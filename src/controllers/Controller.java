@@ -99,11 +99,9 @@ public class Controller implements Initializable {
 			// initialization of required fields and datas
 			dynamicFieldButton = new Button("btn");
 			String table = tableList.getSelectionModel().getSelectedItem();
-			String rowValue = String.valueOf(tableView.getSelectionModel().getSelectedItem());
 			String column = resultSet.getMetaData().getColumnName(1);
-			String[] vals = rowValue.split(",");
-			vals[vals.length-1] = vals[vals.length-1].replace("]","");
-			int  id = Integer.parseInt(vals[0].replace("[",""));
+			ObservableList<String> row = (ObservableList<String>) tableView.getSelectionModel().getSelectedItem();
+			String id = row.get(0);
 
 			int rowCount = resultSet.getMetaData().getColumnCount();
 			String val = pressedButton(actionEvent);
@@ -112,7 +110,7 @@ public class Controller implements Initializable {
 			// creating text fields dynamically
 			for(int i=0;i<rowCount-1;i++) {
 				textField[i] = new TextField();
-				textField[i].setText(vals[i+1]);
+				textField[i].setText(displayText(row.get(i+1)));
 				textField[i].setPromptText(resultSet.getMetaData().getColumnName(i+2));
 				textfieldArea.getChildren().add(textField[i]);
 			}
@@ -124,8 +122,10 @@ public class Controller implements Initializable {
 				try {
 					ArrayList<matrices> values = new ArrayList<matrices>();
 					for(int i=1;i<rowCount;i++) {
-						values.add(new matrices(resultSet.getMetaData().getColumnName(i+1)
-								,textField[i-1].getText().trim()));
+						// send only edited fields, so that NULL values stay NULL
+						if(!textField[i-1].getText().equals(displayText(row.get(i))))
+							values.add(new matrices(resultSet.getMetaData().getColumnName(i+1)
+									,textField[i-1].getText().trim()));
 					}
 					// call the update function
 					model.update(connection,table,values,column,id);
@@ -202,9 +202,12 @@ public class Controller implements Initializable {
 
 		String table = tableList.getSelectionModel().getSelectedItem();
 		String column = resultSet.getMetaData().getColumnName(1);
-		String rowValue = String.valueOf(tableView.getSelectionModel().getSelectedItem());
-		String[] vals = rowValue.split(",");
-		int  id = Integer.parseInt(vals[0].replace("[",""));
+		ObservableList<String> row = (ObservableList<String>) tableView.getSelectionModel().getSelectedItem();
+		if(row == null) {
+			showDialog("Please select a record first!", Alert.AlertType.WARNING);
+			return;
+		}
+		String id = row.get(0);
 
 		// calls the delete function from model
 		model.delete(connection,table,column,id);
@@ -349,7 +352,7 @@ public class Controller implements Initializable {
 			TableColumn col = new TableColumn(resultSet.getMetaData().getColumnName(i+1));
 			col.setCellValueFactory(new Callback<CellDataFeatures<ObservableList,String>,ObservableValue<String>>(){
 				public ObservableValue<String> call(CellDataFeatures<ObservableList, String> param) {
-					return new SimpleStringProperty(param.getValue().get(j).toString());
+					return new SimpleStringProperty(displayText((String) param.getValue().get(j)));
 				}
 			});
 			tableView.getColumns().addAll(col);
@@ -370,6 +373,10 @@ public class Controller implements Initializable {
 			data.add(row);
 		}
 		tableView.setItems(data);
+	}
+
+	private static String displayText(String value) {
+		return value == null ? "" : value;
 	}
 
 	/**

@@ -28,8 +28,8 @@ public class model {
 	 * @throws SQLException
 	 */
 	public ResultSet tableList(Connection connection) throws SQLException {
+		useDatabase(connection);
 		statement = connection.createStatement();
-		statement.executeQuery("USE " + connectionInfo.getDatabase());
 		resultSet= statement.executeQuery("SHOW TABLES");
 		return resultSet;
 	}
@@ -41,9 +41,9 @@ public class model {
 	 * @throws SQLException
 	 */
 	public ResultSet tableData(Connection connection, String table) throws SQLException {
+		useDatabase(connection);
 		statement = connection.createStatement();
-		statement.executeQuery("USE " + connectionInfo.getDatabase());
-		resultSet = statement.executeQuery("SELECT * FROM " + table);
+		resultSet = statement.executeQuery("SELECT * FROM " + quote(table));
 		return resultSet;
 	}
 
@@ -55,11 +55,22 @@ public class model {
 	 * @param id identifies the tuple to update
 	 * @throws SQLException
 	 */
-	public void update(Connection connection, String table, ArrayList<matrices> values, String column, int id) throws SQLException {
-		statement = connection.createStatement();
-		statement.executeQuery("USE " + connectionInfo.getDatabase());
+	public void update(Connection connection, String table, ArrayList<matrices> values, String column, String id) throws SQLException {
+		if (values.isEmpty()) return;
+		useDatabase(connection);
+		StringBuilder fields = new StringBuilder();
 		for (matrices item: values) {
-			statement.executeUpdate("UPDATE " + table + " SET `" + item.fieldName + "`='" + item.value + "' WHERE " + column + " = " + id);
+			if (fields.length() > 0) fields.append(",");
+			fields.append(quote(item.fieldName)).append("=?");
+		}
+		String sql = "UPDATE " + quote(table) + " SET " + fields + " WHERE " + quote(column) + "=?";
+		try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+			int index = 0;
+			for (matrices item: values) {
+				preparedStatement.setString(++index, item.value);
+			}
+			preparedStatement.setString(++index, id);
+			preparedStatement.executeUpdate();
 		}
 	}
 
@@ -70,15 +81,14 @@ public class model {
 	 * @throws SQLException
 	 */
 	public void insert(Connection connection, String table, ArrayList<matrices> values) throws SQLException {
-		statement = connection.createStatement();
-		statement.executeQuery("USE " + connectionInfo.getDatabase());
+		useDatabase(connection);
 		String fields = "";
 		String marks = "";
 		int index = 0;
 
 		// prepares query strings
 		for (matrices item: values) {
-			fields += item.fieldName + ",";
+			fields += quote(item.fieldName) + ",";
 			marks += "?,";
 		}
 
@@ -87,7 +97,7 @@ public class model {
 		marks = marks.substring(0, marks.length() - 1);
 
 		// query string to be executed
-		String sql = "INSERT INTO " + table + " (" + fields + ")" +
+		String sql = "INSERT INTO " + quote(table) + " (" + fields + ")" +
 				             "VALUES (" + marks + ")";
 
 		PreparedStatement preparedStatement = connection.prepareStatement(sql);
@@ -107,10 +117,22 @@ public class model {
 	 * @param id identifies the tuple to delete
 	 * @throws SQLException
 	 */
-	public void delete(Connection connection, String table, String column, int id) throws SQLException {
-		statement = connection.createStatement();
-		statement.executeQuery("USE " + connectionInfo.getDatabase());
-		statement.executeUpdate("DELETE FROM " + table + " WHERE " + column + " = " + id);
+	public void delete(Connection connection, String table, String column, String id) throws SQLException {
+		useDatabase(connection);
+		String sql = "DELETE FROM " + quote(table) + " WHERE " + quote(column) + "=?";
+		try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+			preparedStatement.setString(1, id);
+			preparedStatement.executeUpdate();
+		}
+	}
+
+	private static void useDatabase(Connection connection) throws SQLException {
+		connection.setCatalog(connectionInfo.getDatabase());
+	}
+
+	/** Names cannot be sent as parameters, so quote them. */
+	private static String quote(String name) {
+		return "`" + name.replace("`", "``") + "`";
 	}
 
 }

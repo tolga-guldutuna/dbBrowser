@@ -15,7 +15,7 @@ SET time_zone = "+00:00";
 --
 -- Veritabanı: `dbBrowser`
 --
-CREATE DATABASE IF NOT EXISTS `dbBrowser';
+CREATE DATABASE IF NOT EXISTS `dbBrowser`;
 USE `dbBrowser`;
 -- --------------------------------------------------------
 
